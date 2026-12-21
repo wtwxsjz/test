@@ -28,12 +28,14 @@ SOURCES += \
         main.cpp \
         bird.cpp \
     game.cpp \
-    pipe.cpp
+    pipe.cpp \
+    scoreboard.cpp
 
 HEADERS += \
     game.h \
     pipe.h \
-    bird.h
+    bird.h \
+    scoreboard.h
 
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin

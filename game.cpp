@@ -1,148 +1,458 @@
 #include "game.h"
-#include <QKeyEvent>
+
+#include <QBrush>
+#include <QColor>
+#include <QFont>
+#include <QFrame>
+#include <QGraphicsPixmapItem>
+#include <QGraphicsRectItem>
 #include <QGraphicsTextItem>
 #include <QIcon>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QPen>
+#include <QShowEvent>
+#include <QStringList>
 
-Game::Game(QWidget* parent) : QGraphicsView(parent), score(0),isGameOver(false) {
-	scene = new QGraphicsScene(this);
-	setScene(scene);
+namespace {
+constexpr int kSceneWidth = 400;
+constexpr int kSceneHeight = 600;
+constexpr int kFrameMs = 20;
+constexpr int kGameOverInputLockMs = 300;
+constexpr int kGameOverOverlayAlpha = 110;
+constexpr int kPipeWidth = 50;
+constexpr int kScoreX = 10;
+constexpr int kScoreY = 10;
 
-    setWindowTitle("Ikun牌小鸟");
+const char* const kBackgroundResource =
+    ":/assets/images/background-day.png";
+const char* const kBirdUpResource =
+    ":/assets/images/bluebird-upflap.png";
+const char* const kBirdMidResource =
+    ":/assets/images/bluebird-midflap.png";
+const char* const kBirdDownResource =
+    ":/assets/images/bluebird-downflap.png";
+const char* const kPipeResource =
+    ":/assets/images/pipe-green.png";
+const char* const kGameOverResource =
+    ":/assets/images/gameover.png";
 
-    QIcon icon(":/assets/images/bluebird-upflap.png");
-    setWindowIcon(icon);
+void centerTextItem(QGraphicsTextItem* item, int y) {
+    const int x =
+        (kSceneWidth - static_cast<int>(item->boundingRect().width())) / 2;
+    item->setPos(qMax(0, x), y);
+}
+}
 
-	bird = new Bird();
-	scene->addItem(bird);
+Game::Game(QWidget* parent)
+    : QGraphicsView(parent),
+      scene(nullptr),
+      scoreText(nullptr),
+      titleText(nullptr),
+      readyBestText(nullptr),
+      readyPromptText(nullptr),
+      gameOverOverlay(nullptr),
+      gameOverImage(nullptr),
+      gameOverScoreText(nullptr),
+      gameOverBestText(nullptr),
+      gameOverPromptText(nullptr),
+      bird(nullptr),
+      timer(nullptr),
+      scoreBoard(nullptr),
+      state(GameState::Ready),
+      settled(false),
+      initialized(false) {
+    if (!loadResources()) {
+        return;
+    }
 
-	// 定时器，控制游戏循环
-	timer = new QTimer(this);
-	connect(timer, &QTimer::timeout, this, &Game::gameLoop);
-	timer->start(20);
+    initialized = true;
+    scene = new QGraphicsScene(this);
+    setScene(scene);
 
-	setFixedSize(400, 600);
-	scene->setSceneRect(0, 0, 400, 600);
+    setWindowTitle(QStringLiteral("桌面FlyBird"));
+    setWindowIcon(QIcon(images.value(QString::fromLatin1(kBirdUpResource))));
 
-	scene->setBackgroundBrush(QBrush(QImage(":/assets/images/background-day.png").scaled(400, 600)));
+    setFrameShape(QFrame::NoFrame);
+    setFixedSize(kSceneWidth, kSceneHeight);
+    scene->setSceneRect(0, 0, kSceneWidth, kSceneHeight);
+    setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
-	// 取消滚动条
-	setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    const QPixmap background =
+        images.value(QString::fromLatin1(kBackgroundResource))
+            .scaled(kSceneWidth, kSceneHeight, Qt::IgnoreAspectRatio);
+    scene->setBackgroundBrush(QBrush(background));
 
-	// 创建并显示分数文本项
-	scoreText = new QGraphicsTextItem(QString("Score: %1").arg(score));
-	//放在最前面
-	scoreText->setZValue(1);
-	scoreText->setDefaultTextColor(Qt::white);
-	scoreText->setFont(QFont("Arial", 20));
-	scoreText->setPos(10, 10);
-	scene->addItem(scoreText);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    bird = new Bird(
+        images.value(QString::fromLatin1(kBirdMidResource)),
+        images.value(QString::fromLatin1(kBirdUpResource)),
+        images.value(QString::fromLatin1(kBirdDownResource)));
+    scene->addItem(bird);
+
+    scoreBoard = new ScoreBoard();
+
+    timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, &Game::gameLoop);
+
+    scoreText = new QGraphicsTextItem();
+    scoreText->setDefaultTextColor(Qt::black);
+    scoreText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 16, QFont::Bold));
+    scoreText->setPos(kScoreX, kScoreY);
+    scoreText->setZValue(10);
+    scene->addItem(scoreText);
+
+    titleText = new QGraphicsTextItem(QStringLiteral("桌面FlyBird"));
+    titleText->setDefaultTextColor(Qt::black);
+    titleText->setFont(QFont(QStringLiteral("Microsoft YaHei"), 28, QFont::Bold));
+    titleText->setZValue(10);
+    centerTextItem(titleText, 80);
+    scene->addItem(titleText);
+
+    readyBestText = new QGraphicsTextItem();
+    readyBestText->setDefaultTextColor(Qt::black);
+    readyBestText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 16, QFont::Bold));
+    readyBestText->setZValue(10);
+    scene->addItem(readyBestText);
+
+    readyPromptText =
+        new QGraphicsTextItem(QStringLiteral("按空格键开始，按Esc退出"));
+    readyPromptText->setDefaultTextColor(Qt::black);
+    readyPromptText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 13, QFont::Bold));
+    readyPromptText->setZValue(10);
+    centerTextItem(readyPromptText, 525);
+    scene->addItem(readyPromptText);
+
+    updateScoreText();
+    updateReadyBestText();
+    showReadyUi();
+
+    setFocusPolicy(Qt::StrongFocus);
+}
+
+Game::~Game() {
+    if (timer != nullptr) {
+        timer->stop();
+    }
+    clearGameOverUi();
+    clearPipes();
+    delete scoreBoard;
+}
+
+bool Game::isInitialized() const {
+    return initialized;
+}
+
+bool Game::loadResources() {
+    const QList<QString> paths = {
+        QString::fromLatin1(kBackgroundResource),
+        QString::fromLatin1(kBirdUpResource),
+        QString::fromLatin1(kBirdMidResource),
+        QString::fromLatin1(kBirdDownResource),
+        QString::fromLatin1(kPipeResource),
+        QString::fromLatin1(kGameOverResource)
+    };
+
+    QStringList failures;
+    for (const QString& path : paths) {
+        QPixmap pixmap(path);
+        if (pixmap.isNull()) {
+            failures.append(
+                QStringLiteral("%1（资源不存在或解码失败）").arg(path));
+            continue;
+        }
+        images.insert(path, pixmap);
+    }
+
+    if (!failures.isEmpty()) {
+        QMessageBox::critical(
+            nullptr,
+            QStringLiteral("资源加载失败"),
+            failures.join(QLatin1Char('\n')));
+        return false;
+    }
+
+    return true;
+}
+
+void Game::showEvent(QShowEvent* event) {
+    QGraphicsView::showEvent(event);
+    setFocus(Qt::ActiveWindowFocusReason);
 }
 
 void Game::keyPressEvent(QKeyEvent* event) {
-	if (event->key() == Qt::Key_Space) {
-		if (isGameOver) {
-			restartGame();  // 如果游戏结束，按空格键重置游戏
-		}
-		else {
-			bird->flap();  // 如果游戏在进行，按空格键让小鸟跳跃
-		}
-	}
+    if (state == GameState::GameOver) {
+        if (inputLockTimer.isValid()
+            && inputLockTimer.elapsed() < kGameOverInputLockMs) {
+            event->accept();
+            return;
+        }
+
+        if (event->isAutoRepeat()) {
+            event->accept();
+            return;
+        }
+    }
+
+    if (event->key() == Qt::Key_Escape) {
+        timer->stop();
+        event->accept();
+        close();
+        return;
+    }
+
+    if (event->key() == Qt::Key_Space) {
+        event->accept();
+        switch (state) {
+        case GameState::Ready:
+            startGame();
+            break;
+        case GameState::Running:
+            bird->flap();
+            break;
+        case GameState::GameOver:
+            restartGame();
+            break;
+        }
+        return;
+    }
+
+    QGraphicsView::keyPressEvent(event);
 }
 
-void Game::restartGame()
-{
-	// 清除场景中的管道和文本
-	for (Pipe* pipe : pipes) {
-		scene->removeItem(pipe);
-		delete pipe;
-	}
-	pipes.clear();
+void Game::startGame() {
+    resetRound();
+}
 
-	// 重置小鸟的位置和状态
-	bird->setPos(100, 300);
-	bird->reset();
+void Game::restartGame() {
+    resetRound();
+}
 
-	// 重置分数
-	score = 0;
-	scoreText->setPlainText(QString("Score: %1").arg(score));
+void Game::resetRound() {
+    timer->stop();
+    clearGameOverUi();
+    clearPipes();
 
-	// 移除 Game Over 画面
-	QList<QGraphicsItem*> items = scene->items();
-	for (QGraphicsItem* item : items) {
-		if (QGraphicsPixmapItem* pixmapItem = dynamic_cast<QGraphicsPixmapItem*>(item)) 
-		{
-			if (pixmapItem->pixmap().cacheKey() == QPixmap(":/assets/images/gameover.png").cacheKey()) 
-			{
-				scene->removeItem(pixmapItem);
-				delete pixmapItem;
-			}
-		}
-		if (QGraphicsTextItem* textItem = dynamic_cast<QGraphicsTextItem*>(item)) {
-			if (textItem->toPlainText() == "按空格键重新开始") {
-				scene->removeItem(textItem);
-				delete textItem;
-			}
-		}	
-	}
+    scoreBoard->reset();
+    bird->reset();
+    settled = false;
 
-	// 重置游戏状态
-	isGameOver = false;
-	timer->start(20);
+    spawnPipe();
+    state = GameState::Running;
+
+    updateScoreText();
+    showRunningUi();
+    timer->start(kFrameMs);
+}
+
+void Game::spawnPipe() {
+    Pipe* pipe =
+        new Pipe(images.value(QString::fromLatin1(kPipeResource)));
+    pipes.append(pipe);
+    scene->addItem(pipe);
+}
+
+void Game::updatePipes() {
+    auto it = pipes.begin();
+    while (it != pipes.end()) {
+        Pipe* pipe = *it;
+        if (pipe->isOffScreen()) {
+            scene->removeItem(pipe);
+            delete pipe;
+            it = pipes.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+bool Game::checkCollision() {
+    if (settled) {
+        return false;
+    }
+
+    if (bird->isOutOfBounds()) {
+        settled = true;
+        return true;
+    }
+
+    for (Pipe* pipe : pipes) {
+        if (bird->collidesWithItem(pipe)) {
+            settled = true;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Game::finishGame() {
+    if (state != GameState::Running || !settled) {
+        return;
+    }
+
+    timer->stop();
+    scoreBoard->commitBest();
+    state = GameState::GameOver;
+    showGameOverUi();
+    inputLockTimer.start();
 }
 
 void Game::gameLoop() {
-	bird->updatePosition();
+    if (state != GameState::Running || settled) {
+        return;
+    }
 
-	// 生成新的管道
-	if (pipes.isEmpty() || pipes.last()->x() < 200) {
-		Pipe* pipe = new Pipe();
-		pipes.append(pipe);
-		scene->addItem(pipe);
-	}
+    bird->updatePosition();
 
-	// 管道移动与检测碰撞
-	auto it = pipes.begin();
-	while (it != pipes.end()) {
-		Pipe* pipe = *it;
-		pipe->movePipe();
+    if (pipes.isEmpty() || pipes.last()->x() < 200) {
+        spawnPipe();
+    }
 
-		// 检测与小鸟的碰撞
-		if (bird->collidesWithItem(pipe)) {
-			timer->stop();
-			QGraphicsPixmapItem* gameOverItem = scene->addPixmap(QPixmap(":/assets/images/gameover.png"));
-			// 将 Game Over 画面放在中间位置
-			gameOverItem->setPos(this->width() / 2 - gameOverItem->pixmap().width() / 2, this->height() / 2 - gameOverItem->pixmap().height() / 2);
-			isGameOver = true;
-            //提示按空格重新游戏，用QGraphicsTextItem
-            QGraphicsTextItem* restartText = new QGraphicsTextItem("按空格键重新开始");
-			restartText->setDefaultTextColor(Qt::black);
-			restartText->setFont(QFont("Arial", 12, QFont::Bold));
-			//放在中间
-			restartText->setPos(this->width() / 2 - restartText->boundingRect().width() / 2, this->height() / 2 + gameOverItem->pixmap().height() / 2 + 10);
-           
-            scene->addItem(restartText);
-			return;
-		}
+    for (Pipe* pipe : pipes) {
+        pipe->movePipe();
+    }
 
-		// 如果小鸟通过了管道（即小鸟的x坐标刚好超过管道的x坐标）
-		if (pipe->x() + pipe->boundingRect().width() < bird->x() && !pipe->isPassed) {
-			// 增加分数
-			score++;
-			pipe->isPassed = true;  // 确保不会重复加分
+    updatePipes();
 
-			// 更新分数显示
-			scoreText->setPlainText(QString("Score: %1").arg(score));
-		}
+    if (checkCollision()) {
+        finishGame();
+        return;
+    }
 
-		// 如果管道移出了屏幕，将其从场景和列表中删除
-		if (pipe->x() < -60) {
-			scene->removeItem(pipe);
-			delete pipe;
-			it = pipes.erase(it);  // 从列表中安全移除管道
-		}
-		else {
-			++it;  // 继续遍历
-		}
-	}
+    for (Pipe* pipe : pipes) {
+        if (pipe->x() + kPipeWidth < bird->x() && !pipe->isPassed) {
+            pipe->isPassed = true;
+            scoreBoard->addPoint();
+        }
+    }
+
+    updateScoreText();
+}
+
+void Game::clearPipes() {
+    for (Pipe* pipe : pipes) {
+        if (scene != nullptr) {
+            scene->removeItem(pipe);
+        }
+        delete pipe;
+    }
+    pipes.clear();
+}
+
+void Game::clearGameOverUi() {
+    if (scene != nullptr) {
+        if (gameOverOverlay != nullptr) {
+            scene->removeItem(gameOverOverlay);
+        }
+        if (gameOverImage != nullptr) {
+            scene->removeItem(gameOverImage);
+        }
+        if (gameOverScoreText != nullptr) {
+            scene->removeItem(gameOverScoreText);
+        }
+        if (gameOverBestText != nullptr) {
+            scene->removeItem(gameOverBestText);
+        }
+        if (gameOverPromptText != nullptr) {
+            scene->removeItem(gameOverPromptText);
+        }
+    }
+
+    delete gameOverOverlay;
+    delete gameOverImage;
+    delete gameOverScoreText;
+    delete gameOverBestText;
+    delete gameOverPromptText;
+    gameOverOverlay = nullptr;
+    gameOverImage = nullptr;
+    gameOverScoreText = nullptr;
+    gameOverBestText = nullptr;
+    gameOverPromptText = nullptr;
+}
+
+void Game::showReadyUi() {
+    scoreText->hide();
+    titleText->show();
+    readyBestText->show();
+    readyPromptText->show();
+}
+
+void Game::showRunningUi() {
+    titleText->hide();
+    readyBestText->hide();
+    readyPromptText->hide();
+    scoreText->show();
+}
+
+void Game::showGameOverUi() {
+    clearGameOverUi();
+    titleText->hide();
+    readyBestText->hide();
+    readyPromptText->hide();
+    scoreText->hide();
+
+    gameOverOverlay = scene->addRect(
+        QRectF(0, 0, kSceneWidth, kSceneHeight),
+        QPen(Qt::NoPen),
+        QBrush(QColor(0, 0, 0, kGameOverOverlayAlpha)));
+    gameOverOverlay->setZValue(19);
+
+    gameOverImage =
+        scene->addPixmap(images.value(QString::fromLatin1(kGameOverResource)));
+    gameOverImage->setZValue(20);
+    const QRectF imageBounds = gameOverImage->pixmap().rect();
+    gameOverImage->setPos(
+        (kSceneWidth - imageBounds.width()) / 2.0,
+        (kSceneHeight - imageBounds.height()) / 2.0);
+
+    const int textY =
+        static_cast<int>(gameOverImage->y() + imageBounds.height()) + 10;
+
+    gameOverScoreText = new QGraphicsTextItem(
+        QStringLiteral("本局得分：%1").arg(scoreBoard->current()));
+    gameOverScoreText->setDefaultTextColor(Qt::white);
+    gameOverScoreText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 16, QFont::Bold));
+    gameOverScoreText->setZValue(21);
+    centerTextItem(gameOverScoreText, textY);
+    scene->addItem(gameOverScoreText);
+
+    gameOverBestText =
+        new QGraphicsTextItem(QStringLiteral("最高得分：%1").arg(scoreBoard->best()));
+    gameOverBestText->setDefaultTextColor(Qt::white);
+    gameOverBestText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 16, QFont::Bold));
+    gameOverBestText->setZValue(21);
+    centerTextItem(gameOverBestText, textY + 32);
+    scene->addItem(gameOverBestText);
+
+    gameOverPromptText =
+        new QGraphicsTextItem(QStringLiteral("按空格键重新开始，按Esc退出"));
+    gameOverPromptText->setDefaultTextColor(Qt::white);
+    gameOverPromptText->setFont(
+        QFont(QStringLiteral("Microsoft YaHei"), 12, QFont::Bold));
+    gameOverPromptText->setZValue(21);
+    centerTextItem(gameOverPromptText, textY + 68);
+    scene->addItem(gameOverPromptText);
+}
+
+void Game::updateScoreText() {
+    if (scoreText != nullptr) {
+        scoreText->setPlainText(
+            QStringLiteral("得分：%1").arg(scoreBoard->current()));
+    }
+}
+
+void Game::updateReadyBestText() {
+    if (readyBestText != nullptr) {
+        readyBestText->setPlainText(
+            QStringLiteral("最高分：%1").arg(scoreBoard->best()));
+        centerTextItem(readyBestText, 170);
+    }
 }

@@ -1,34 +1,36 @@
 #include "bird.h"
-#include <QGraphicsScene>
-Bird::Bird() : velocity(0), gravity(0.98), lift(-10) {
-    setPixmap(QPixmap(":/assets/images/bluebird-midflap.png").scaled(40, 40));
-    setPos(100, 300);
+
+#include <QSize>
+
+Bird::Bird(const QPixmap& midFlap,
+           const QPixmap& upFlap,
+           const QPixmap& downFlap)
+    : midFlapFrame(midFlap.scaled(QSize(40, 40), Qt::IgnoreAspectRatio)),
+      upFlapFrame(upFlap.scaled(QSize(40, 40), Qt::IgnoreAspectRatio)),
+      downFlapFrame(downFlap.scaled(QSize(40, 40), Qt::IgnoreAspectRatio)),
+      velocity(0),
+      gravity(0.98),
+      lift(-10) {
+    reset();
 }
 
 void Bird::flap() {
     velocity = lift;
-    setPixmap(QPixmap(":/assets/images/bluebird-upflap.png").scaled(40, 40));
+    setPixmap(upFlapFrame);
 }
 
 void Bird::updatePosition() {
     velocity += gravity;
     setY(y() + velocity);
-
-    // 限制鸟的活动范围
-    if (y() < 0) {
-        setY(0);
-        velocity = 0;
-    }
-    else if (y() > 560) {
-        setY(560);
-        velocity = 0;
-    }
-
-    setPixmap(QPixmap(":/assets/images/bluebird-downflap.png").scaled(40, 40));
+    setPixmap(downFlapFrame);
 }
 
-void Bird::reset()
-{
-    setPixmap(QPixmap(":/assets/images/bluebird-midflap.png").scaled(40, 40));
+void Bird::reset() {
     setPos(100, 300);
+    velocity = 0;
+    setPixmap(midFlapFrame);
+}
+
+bool Bird::isOutOfBounds() const {
+    return y() <= 0 || y() + boundingRect().height() >= 600;
 }

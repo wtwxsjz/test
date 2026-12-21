@@ -1,0 +1,20 @@
+[
+{
+  "directory": "D:/Projects/flyBrid/build",
+  "command": "C:\\Qt\\Tools\\mingw1510_64\\bin\\g++.exe -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NEEDS_QMAIN -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64 -ID:/Projects/flyBrid/build/flybird_autogen/include -isystem C:/Qt/6.12.1/mingw_64/include/QtCore -isystem C:/Qt/6.12.1/mingw_64/include -isystem C:/Qt/6.12.1/mingw_64/mkspecs/win32-g++ -isystem C:/Qt/6.12.1/mingw_64/include/QtWidgets -isystem C:/Qt/6.12.1/mingw_64/include/QtGui -DQT_QML_DEBUG -DQT_DECLARATIVE_DEBUG -g -std=gnu++17 -o CMakeFiles\\flybird.dir\\flybird_autogen\\mocs_compilation.cpp.obj -c D:\\Projects\\flyBrid\\build\\flybird_autogen\\mocs_compilation.cpp",
+  "file": "D:/Projects/flyBrid/build/flybird_autogen/mocs_compilation.cpp",
+  "output": "D:/Projects/flyBrid/build/CMakeFiles/flybird.dir/flybird_autogen/mocs_compilation.cpp.obj"
+},
+{
+  "directory": "D:/Projects/flyBrid/build",
+  "command": "C:\\Qt\\Tools\\mingw1510_64\\bin\\g++.exe -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NEEDS_QMAIN -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64 -ID:/Projects/flyBrid/build/flybird_autogen/include -isystem C:/Qt/6.12.1/mingw_64/include/QtCore -isystem C:/Qt/6.12.1/mingw_64/include -isystem C:/Qt/6.12.1/mingw_64/mkspecs/win32-g++ -isystem C:/Qt/6.12.1/mingw_64/include/QtWidgets -isystem C:/Qt/6.12.1/mingw_64/include/QtGui -DQT_QML_DEBUG -DQT_DECLARATIVE_DEBUG -g -std=gnu++17 -o CMakeFiles\\flybird.dir\\main.cpp.obj -c D:\\Projects\\flyBrid\\flybird\\main.cpp",
+  "file": "D:/Projects/flyBrid/flybird/main.cpp",
+  "output": "D:/Projects/flyBrid/build/CMakeFiles/flybird.dir/main.cpp.obj"
+},
+{
+  "directory": "D:/Projects/flyBrid/build",
+  "command": "C:\\Qt\\Tools\\mingw1510_64\\bin\\g++.exe -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NEEDS_QMAIN -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64 -ID:/Projects/flyBrid/build/flybird_autogen/include -isystem C:/Qt/6.12.1/mingw_64/include/QtCore -isystem C:/Qt/6.12.1/mingw_64/include -isystem C:/Qt/6.12.1/mingw_64/mkspecs/win32-g++ -isystem C:/Qt/6.12.1/mingw_64/include/QtWidgets -isystem C:/Qt/6.12.1/mingw_64/include/QtGui -DQT_QML_DEBUG -DQT_DECLARATIVE_DEBUG -g -std=gnu++17 -o CMakeFiles\\flybird.dir\\mainwindow.cpp.obj -c D:\\Projects\\flyBrid\\flybird\\mainwindow.cpp",
+  "file": "D:/Projects/flyBrid/flybird/mainwindow.cpp",
+  "output": "D:/Projects/flyBrid/build/CMakeFiles/flybird.dir/mainwindow.cpp.obj"
+}
+]

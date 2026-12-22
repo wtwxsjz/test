@@ -2,12 +2,12 @@
 
 #include <QRandomGenerator>
 
-Pipe::Pipe(const QPixmap& pipeImage)
+Pipe::Pipe(const QPixmap& pipeImage, qreal pipeSpeed, int pipeGap)
 	: isPassed(false),
 	  topPipe(nullptr),
 	  bottomPipe(nullptr),
-	  speed(5),
-	  gap(180),
+	  speed(pipeSpeed),
+	  gap(pipeGap),
 	  topHeight(QRandomGenerator::global()->bounded(100, 250)),
 	  bottomHeight(600 - topHeight - gap) {
 	const QPixmap scaledPipe =

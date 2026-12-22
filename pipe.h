@@ -7,7 +7,7 @@
 
 class Pipe : public QGraphicsItemGroup {
 public:
-	explicit Pipe(const QPixmap& pipeImage);
+	Pipe(const QPixmap& pipeImage, qreal pipeSpeed, int pipeGap);
 	void movePipe();
 	bool isOffScreen() const;
 	QRectF boundingRect() const override;  // 自定义边界矩形
@@ -18,7 +18,7 @@ public:
 private:
 	QGraphicsPixmapItem* topPipe;
 	QGraphicsPixmapItem* bottomPipe;
-	int speed;
+	qreal speed;
 	int gap;
 	int topHeight;
 	int bottomHeight;

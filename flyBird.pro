@@ -9,6 +9,7 @@ QT       += core gui
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 TARGET = flyBird
+VERSION = 1.2.0
 TEMPLATE = app
 
 # The following define makes your compiler emit warnings if you use
@@ -27,11 +28,13 @@ CONFIG += c++11
 SOURCES += \
         main.cpp \
         bird.cpp \
+        difficulty.cpp \
     game.cpp \
     pipe.cpp \
     scoreboard.cpp
 
 HEADERS += \
+    difficulty.h \
     game.h \
     pipe.h \
     bird.h \

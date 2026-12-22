@@ -1,4 +1,5 @@
 #include "game.h"
+#include "difficulty.h"
 
 #include <QBrush>
 #include <QColor>
@@ -251,8 +252,12 @@ void Game::resetRound() {
 }
 
 void Game::spawnPipe() {
+    const DifficultyController::Profile profile =
+        DifficultyController::profileForScore(scoreBoard->current());
     Pipe* pipe =
-        new Pipe(images.value(QString::fromLatin1(kPipeResource)));
+        new Pipe(images.value(QString::fromLatin1(kPipeResource)),
+                 profile.speed,
+                 profile.gap);
     pipes.append(pipe);
     scene->addItem(pipe);
 }

@@ -1,5 +1,9 @@
 <RCC>
     <qresource prefix="/">
+        <file>assets/audio/flap.wav</file>
+        <file>assets/audio/hit.wav</file>
+        <file>assets/audio/new_record.wav</file>
+        <file>assets/audio/score.wav</file>
         <file>assets/images/background-day.png</file>
         <file>assets/images/bluebird-downflap.png</file>
         <file>assets/images/bluebird-midflap.png</file>

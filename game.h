@@ -12,6 +12,7 @@
 #include "pipe.h"
 #include "scoreboard.h"
 
+class AudioManager;
 class QGraphicsPixmapItem;
 class QGraphicsRectItem;
 class QGraphicsTextItem;
@@ -72,6 +73,7 @@ private:
     QTimer* timer;
     QList<Pipe*> pipes;
     ScoreBoard* scoreBoard;
+    AudioManager* audioManager;
     QHash<QString, QPixmap> images;
 
     GameState state;

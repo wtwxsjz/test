@@ -4,7 +4,7 @@
 #
 #-------------------------------------------------
 
-QT       += core gui
+QT       += core gui multimedia
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -26,6 +26,7 @@ DEFINES += QT_DEPRECATED_WARNINGS
 CONFIG += c++11
 
 SOURCES += \
+        audio.cpp \
         main.cpp \
         bird.cpp \
         difficulty.cpp \
@@ -34,6 +35,7 @@ SOURCES += \
     scoreboard.cpp
 
 HEADERS += \
+    audio.h \
     difficulty.h \
     game.h \
     pipe.h \
@@ -49,6 +51,10 @@ RESOURCES += \
     qrc.qrc
 
 DISTFILES += \
+    assets/audio/flap.wav \
+    assets/audio/hit.wav \
+    assets/audio/new_record.wav \
+    assets/audio/score.wav \
     assets/images/background-day.png \
     assets/images/bluebird-downflap.png \
     assets/images/bluebird-midflap.png \

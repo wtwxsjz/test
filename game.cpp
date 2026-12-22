@@ -1,4 +1,5 @@
 #include "game.h"
+#include "audio.h"
 #include "difficulty.h"
 
 #include <QBrush>
@@ -60,6 +61,7 @@ Game::Game(QWidget* parent)
       bird(nullptr),
       timer(nullptr),
       scoreBoard(nullptr),
+      audioManager(nullptr),
       state(GameState::Ready),
       settled(false),
       initialized(false) {
@@ -94,6 +96,7 @@ Game::Game(QWidget* parent)
     scene->addItem(bird);
 
     scoreBoard = new ScoreBoard();
+    audioManager = new AudioManager(this);
 
     timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, &Game::gameLoop);
@@ -215,6 +218,7 @@ void Game::keyPressEvent(QKeyEvent* event) {
             break;
         case GameState::Running:
             bird->flap();
+            audioManager->playFlap();
             break;
         case GameState::GameOver:
             restartGame();
@@ -302,7 +306,13 @@ void Game::finishGame() {
     }
 
     timer->stop();
-    scoreBoard->commitBest();
+    const bool newRecord = scoreBoard->commitBest();
+    audioManager->playHit();
+    if (newRecord) {
+        QTimer::singleShot(150, this, [this]() {
+            audioManager->playNewRecord();
+        });
+    }
     state = GameState::GameOver;
     showGameOverUi();
     inputLockTimer.start();
@@ -330,13 +340,18 @@ void Game::gameLoop() {
         return;
     }
 
+    bool scoredThisFrame = false;
     for (Pipe* pipe : pipes) {
         if (pipe->x() + kPipeWidth < bird->x() && !pipe->isPassed) {
             pipe->isPassed = true;
             scoreBoard->addPoint();
+            scoredThisFrame = true;
         }
     }
 
+    if (scoredThisFrame) {
+        audioManager->playScore();
+    }
     updateScoreText();
 }
 

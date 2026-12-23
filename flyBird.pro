@@ -9,7 +9,7 @@ QT       += core gui multimedia
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 TARGET = flyBird
-VERSION = 1.2.0
+VERSION = 1.2.1
 TEMPLATE = app
 
 # The following define makes your compiler emit warnings if you use

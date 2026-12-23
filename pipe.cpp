@@ -17,12 +17,11 @@ Pipe::Pipe(const QPixmap& pipeImage, qreal pipeSpeed, int pipeGap)
 		scaledPipe.scaled(QSize(50, bottomHeight), Qt::IgnoreAspectRatio));
 
 	QTransform transform;
-	transform.translate(pipeImage.width() / 2.0, pipeImage.height() / 2.0);
-	transform.rotate(180);
-	transform.translate(-pipeImage.width() / 2.0, -pipeImage.height() / 2.0);
-	const QPixmap rotatedPipe = pipeImage.transformed(transform);
+	transform.translate(0, pipeImage.height());
+	transform.scale(1, -1);
+	const QPixmap mirroredPipe = pipeImage.transformed(transform);
 	topPipe = new QGraphicsPixmapItem(
-		rotatedPipe.scaled(QSize(50, topHeight), Qt::IgnoreAspectRatio));
+		mirroredPipe.scaled(QSize(50, topHeight), Qt::IgnoreAspectRatio));
 
 	addToGroup(topPipe);
 	addToGroup(bottomPipe);

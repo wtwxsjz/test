@@ -16,12 +16,16 @@ public:
     bool isOutOfBounds() const;
 
 private:
+    void advanceFlapAnimation();
+
     QPixmap midFlapFrame;
     QPixmap upFlapFrame;
     QPixmap downFlapFrame;
     qreal velocity;
     qreal gravity;
     qreal lift;
+    int animationPhase;
+    int animationTicks;
 };
 
 #endif // BIRD_H

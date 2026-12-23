@@ -13,8 +13,11 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QPen>
+#include <QRandomGenerator>
 #include <QShowEvent>
 #include <QStringList>
+#include <QTransform>
+#include <QtMath>
 
 namespace {
 constexpr int kSceneWidth = 400;
@@ -25,6 +28,17 @@ constexpr int kGameOverOverlayAlpha = 110;
 constexpr int kPipeWidth = 50;
 constexpr int kScoreX = 10;
 constexpr int kScoreY = 10;
+constexpr int kFirstPowerUpPipe = 4;
+constexpr int kPowerUpMinInterval = 20;
+constexpr int kPowerUpMaxInterval = 30;
+constexpr qint64 kShieldDurationMs = 4000;
+constexpr qint64 kShieldImpactDurationMs = 360;
+constexpr qint64 kShieldFlashDurationMs = 70;
+constexpr qint64 kShieldShakeDurationMs = 120;
+constexpr int kShieldSparkTicks = 16;
+constexpr qreal kShieldRippleScale = 1.45;
+constexpr qreal kShieldShakePixels = 4.0;
+constexpr qreal kPi = 3.14159265358979323846;
 
 const char* const kBackgroundResource =
     ":/assets/images/background-day.png";
@@ -38,6 +52,10 @@ const char* const kPipeResource =
     ":/assets/images/pipe-green.png";
 const char* const kGameOverResource =
     ":/assets/images/gameover.png";
+const char* const kPowerUpResource =
+    ":/assets/images/invincibility-star.png";
+const char* const kShieldResource =
+    ":/assets/images/invincibility-shield.png";
 
 void centerTextItem(QGraphicsTextItem* item, int y) {
     const int x =
@@ -58,13 +76,18 @@ Game::Game(QWidget* parent)
       gameOverScoreText(nullptr),
       gameOverBestText(nullptr),
       gameOverPromptText(nullptr),
+      shieldItem(nullptr),
+      shieldRippleItem(nullptr),
+      shieldImpactFlash(nullptr),
       bird(nullptr),
       timer(nullptr),
       scoreBoard(nullptr),
       audioManager(nullptr),
       state(GameState::Ready),
       settled(false),
-      initialized(false) {
+      initialized(false),
+      pipesSpawned(0),
+      nextPowerUpPipe(kFirstPowerUpPipe) {
     if (!loadResources()) {
         return;
     }
@@ -93,7 +116,27 @@ Game::Game(QWidget* parent)
         images.value(QString::fromLatin1(kBirdMidResource)),
         images.value(QString::fromLatin1(kBirdUpResource)),
         images.value(QString::fromLatin1(kBirdDownResource)));
+    bird->setZValue(5);
     scene->addItem(bird);
+
+    shieldItem =
+        new QGraphicsPixmapItem(images.value(QString::fromLatin1(kShieldResource)));
+    shieldItem->setZValue(8);
+    shieldItem->hide();
+    scene->addItem(shieldItem);
+
+    shieldRippleItem =
+        new QGraphicsPixmapItem(images.value(QString::fromLatin1(kShieldResource)));
+    shieldRippleItem->setZValue(9);
+    shieldRippleItem->hide();
+    scene->addItem(shieldRippleItem);
+
+    shieldImpactFlash = scene->addRect(
+        QRectF(0, 0, kSceneWidth, kSceneHeight),
+        QPen(Qt::NoPen),
+        QBrush(QColor(215, 251, 255, 90)));
+    shieldImpactFlash->setZValue(15);
+    shieldImpactFlash->hide();
 
     scoreBoard = new ScoreBoard();
     audioManager = new AudioManager(this);
@@ -145,6 +188,7 @@ Game::~Game() {
     }
     clearGameOverUi();
     clearPipes();
+    clearShieldEffects();
     delete scoreBoard;
 }
 
@@ -159,7 +203,9 @@ bool Game::loadResources() {
         QString::fromLatin1(kBirdMidResource),
         QString::fromLatin1(kBirdDownResource),
         QString::fromLatin1(kPipeResource),
-        QString::fromLatin1(kGameOverResource)
+        QString::fromLatin1(kGameOverResource),
+        QString::fromLatin1(kPowerUpResource),
+        QString::fromLatin1(kShieldResource)
     };
 
     QStringList failures;
@@ -242,10 +288,13 @@ void Game::resetRound() {
     timer->stop();
     clearGameOverUi();
     clearPipes();
+    clearShieldEffects();
 
     scoreBoard->reset();
     bird->reset();
     settled = false;
+    pipesSpawned = 0;
+    nextPowerUpPipe = kFirstPowerUpPipe;
 
     spawnPipe();
     state = GameState::Running;
@@ -258,10 +307,23 @@ void Game::resetRound() {
 void Game::spawnPipe() {
     const DifficultyController::Profile profile =
         DifficultyController::profileForScore(scoreBoard->current());
+    const int pipeNumber = pipesSpawned + 1;
+    const bool withPowerUp = pipeNumber == nextPowerUpPipe;
+    if (withPowerUp) {
+        nextPowerUpPipe =
+            pipeNumber
+            + QRandomGenerator::global()->bounded(
+                kPowerUpMinInterval,
+                kPowerUpMaxInterval + 1);
+    }
+    pipesSpawned = pipeNumber;
+
     Pipe* pipe =
         new Pipe(images.value(QString::fromLatin1(kPipeResource)),
                  profile.speed,
-                 profile.gap);
+                 profile.gap,
+                 withPowerUp,
+                 images.value(QString::fromLatin1(kPowerUpResource)));
     pipes.append(pipe);
     scene->addItem(pipe);
 }
@@ -280,6 +342,191 @@ void Game::updatePipes() {
     }
 }
 
+void Game::updatePowerUpPickup() {
+    for (Pipe* pipe : pipes) {
+        if (!pipe->hasPowerUp()) {
+            continue;
+        }
+
+        if (bird->collidesWithItem(pipe->powerUpItem())) {
+            pipe->consumePowerUp();
+            activateShield();
+            return;
+        }
+    }
+}
+
+void Game::activateShield() {
+    shieldTimer.start();
+    shieldItem->show();
+}
+
+bool Game::isShieldActive() const {
+    return shieldTimer.isValid()
+           && shieldTimer.elapsed() < kShieldDurationMs;
+}
+
+void Game::triggerShieldImpact() {
+    shieldImpactTimer.start();
+
+    const QPointF center(bird->x() + 20.0, bird->y() + 20.0);
+    for (int i = 0; i < 16; ++i) {
+        const qreal angle = 2.0 * kPi * i / 16.0;
+        const QPointF direction(qCos(angle), qSin(angle));
+        const QColor color =
+            (i % 2 == 0) ? QColor(244, 255, 255) : QColor(88, 223, 242);
+        QGraphicsRectItem* spark = scene->addRect(
+            QRectF(-2.0, -2.0, 4.0, 4.0),
+            QPen(Qt::NoPen),
+            QBrush(color));
+        spark->setZValue(12);
+        spark->setPos(center + direction * 22.0);
+
+        ShieldSpark item;
+        item.item = spark;
+        item.velocity = direction * (3.0 + (i % 4) * 0.40);
+        item.ticksLeft = kShieldSparkTicks;
+        shieldSparks.append(item);
+    }
+}
+
+void Game::updateShieldVisuals() {
+    const QPointF birdCenter(bird->x() + 20.0, bird->y() + 20.0);
+    const QSize shieldSize = shieldItem->pixmap().size();
+
+    if (isShieldActive()) {
+        const qint64 elapsed = shieldTimer.elapsed();
+        const qint64 remaining = kShieldDurationMs - elapsed;
+        qreal opacity =
+            0.80 + 0.16 * (0.5 + 0.5 * qSin(elapsed / 110.0));
+        if (shieldImpactTimer.isValid()
+            && shieldImpactTimer.elapsed() < kShieldImpactDurationMs) {
+            opacity = 1.0;
+        }
+        if (remaining < 500) {
+            opacity *= qBound<qreal>(0.0, remaining / 500.0, 1.0);
+        }
+
+        shieldItem->show();
+        shieldItem->setOpacity(qBound<qreal>(0.0, opacity, 1.0));
+        shieldItem->setPos(
+            birdCenter.x() - shieldSize.width() / 2.0,
+            birdCenter.y() - shieldSize.height() / 2.0);
+    }
+    else {
+        shieldItem->hide();
+    }
+
+    if (shieldImpactTimer.isValid()
+        && shieldImpactTimer.elapsed() < kShieldImpactDurationMs) {
+        const qreal progress =
+            shieldImpactTimer.elapsed()
+            / static_cast<qreal>(kShieldImpactDurationMs);
+        const qreal scale =
+            1.0 + (kShieldRippleScale - 1.0) * progress;
+
+        shieldRippleItem->show();
+        shieldRippleItem->setScale(scale);
+        shieldRippleItem->setOpacity(1.0 - progress);
+        shieldRippleItem->setPos(
+            birdCenter.x() - shieldSize.width() * scale / 2.0,
+            birdCenter.y() - shieldSize.height() * scale / 2.0);
+    }
+    else {
+        shieldRippleItem->hide();
+        shieldRippleItem->setScale(1.0);
+        shieldRippleItem->setOpacity(1.0);
+    }
+
+    if (shieldImpactTimer.isValid()
+        && shieldImpactTimer.elapsed() < kShieldFlashDurationMs) {
+        const qreal progress =
+            shieldImpactTimer.elapsed()
+            / static_cast<qreal>(kShieldFlashDurationMs);
+        shieldImpactFlash->show();
+        shieldImpactFlash->setOpacity(1.0 - progress);
+    }
+    else {
+        shieldImpactFlash->hide();
+        shieldImpactFlash->setOpacity(1.0);
+    }
+
+    if (shieldImpactTimer.isValid()
+        && shieldImpactTimer.elapsed() < kShieldShakeDurationMs) {
+        const qreal progress =
+            shieldImpactTimer.elapsed()
+            / static_cast<qreal>(kShieldShakeDurationMs);
+        const qreal amplitude = kShieldShakePixels * (1.0 - progress);
+        const qreal direction =
+            ((shieldImpactTimer.elapsed() / 20) % 2 == 0) ? 1.0 : -1.0;
+        currentShakeOffset = QPointF(direction * amplitude, -0.35 * amplitude);
+        setTransform(QTransform::fromTranslate(
+            currentShakeOffset.x(),
+            currentShakeOffset.y()));
+    }
+    else {
+        currentShakeOffset = QPointF();
+        resetTransform();
+    }
+
+    updateShieldSparks();
+}
+
+void Game::updateShieldSparks() {
+    auto it = shieldSparks.begin();
+    while (it != shieldSparks.end()) {
+        ShieldSpark& spark = *it;
+        --spark.ticksLeft;
+        spark.velocity += QPointF(0.0, 0.10);
+        spark.item->moveBy(spark.velocity.x(), spark.velocity.y());
+        spark.item->setOpacity(
+            qBound<qreal>(
+                0.0,
+                spark.ticksLeft / static_cast<qreal>(kShieldSparkTicks),
+                1.0));
+
+        if (spark.ticksLeft <= 0) {
+            scene->removeItem(spark.item);
+            delete spark.item;
+            it = shieldSparks.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+}
+
+void Game::clearShieldEffects() {
+    shieldTimer.invalidate();
+    shieldImpactTimer.invalidate();
+    currentShakeOffset = QPointF();
+    resetTransform();
+
+    if (shieldItem != nullptr) {
+        shieldItem->hide();
+        shieldItem->setOpacity(1.0);
+    }
+    if (shieldRippleItem != nullptr) {
+        shieldRippleItem->hide();
+        shieldRippleItem->setScale(1.0);
+        shieldRippleItem->setOpacity(1.0);
+    }
+    if (shieldImpactFlash != nullptr) {
+        shieldImpactFlash->hide();
+        shieldImpactFlash->setOpacity(1.0);
+    }
+
+    for (ShieldSpark& spark : shieldSparks) {
+        if (spark.item != nullptr) {
+            if (spark.item->scene() != nullptr) {
+                spark.item->scene()->removeItem(spark.item);
+            }
+            delete spark.item;
+        }
+    }
+    shieldSparks.clear();
+}
+
 bool Game::checkCollision() {
     if (settled) {
         return false;
@@ -290,11 +537,27 @@ bool Game::checkCollision() {
         return true;
     }
 
+    const bool shieldActive = isShieldActive();
     for (Pipe* pipe : pipes) {
-        if (bird->collidesWithItem(pipe)) {
-            settled = true;
-            return true;
+        if (!bird->collidesWithItem(pipe)) {
+            pipe->shieldCollisionAbsorbed = false;
+            continue;
         }
+
+        if (shieldActive) {
+            if (!pipe->shieldCollisionAbsorbed) {
+                pipe->shieldCollisionAbsorbed = true;
+                triggerShieldImpact();
+            }
+            continue;
+        }
+
+        if (pipe->shieldCollisionAbsorbed) {
+            continue;
+        }
+
+        settled = true;
+        return true;
     }
 
     return false;
@@ -306,6 +569,7 @@ void Game::finishGame() {
     }
 
     timer->stop();
+    clearShieldEffects();
     const bool newRecord = scoreBoard->commitBest();
     audioManager->playHit();
     if (newRecord) {
@@ -335,6 +599,8 @@ void Game::gameLoop() {
 
     updatePipes();
 
+    updatePowerUpPickup();
+
     if (checkCollision()) {
         finishGame();
         return;
@@ -352,6 +618,8 @@ void Game::gameLoop() {
     if (scoredThisFrame) {
         audioManager->playScore();
     }
+
+    updateShieldVisuals();
     updateScoreText();
 }
 

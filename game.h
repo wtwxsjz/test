@@ -5,7 +5,9 @@
 #include <QGraphicsView>
 #include <QGraphicsScene>
 #include <QHash>
+#include <QList>
 #include <QPixmap>
+#include <QPointF>
 #include <QTimer>
 
 #include "bird.h"
@@ -48,6 +50,13 @@ private:
     void resetRound();
     void spawnPipe();
     void updatePipes();
+    void updatePowerUpPickup();
+    void activateShield();
+    bool isShieldActive() const;
+    void triggerShieldImpact();
+    void updateShieldVisuals();
+    void updateShieldSparks();
+    void clearShieldEffects();
     bool checkCollision();
     void finishGame();
 
@@ -59,6 +68,12 @@ private:
     void updateScoreText();
     void updateReadyBestText();
 
+    struct ShieldSpark {
+        QGraphicsRectItem* item;
+        QPointF velocity;
+        int ticksLeft;
+    };
+
     QGraphicsScene* scene;
     QGraphicsTextItem* scoreText;
     QGraphicsTextItem* titleText;
@@ -69,17 +84,26 @@ private:
     QGraphicsTextItem* gameOverScoreText;
     QGraphicsTextItem* gameOverBestText;
     QGraphicsTextItem* gameOverPromptText;
+    QGraphicsPixmapItem* shieldItem;
+    QGraphicsPixmapItem* shieldRippleItem;
+    QGraphicsRectItem* shieldImpactFlash;
     Bird* bird;
     QTimer* timer;
     QList<Pipe*> pipes;
     ScoreBoard* scoreBoard;
     AudioManager* audioManager;
     QHash<QString, QPixmap> images;
+    QList<ShieldSpark> shieldSparks;
+    QElapsedTimer shieldTimer;
+    QElapsedTimer shieldImpactTimer;
+    QPointF currentShakeOffset;
 
     GameState state;
     bool settled;
     bool initialized;
     QElapsedTimer inputLockTimer;
+    int pipesSpawned;
+    int nextPowerUpPipe;
 };
 
 #endif // GAME_H

@@ -1,11 +1,18 @@
 #include "pipe.h"
 
+#include <QGraphicsScene>
 #include <QRandomGenerator>
 
-Pipe::Pipe(const QPixmap& pipeImage, qreal pipeSpeed, int pipeGap)
+Pipe::Pipe(const QPixmap& pipeImage,
+           qreal pipeSpeed,
+           int pipeGap,
+           bool withPowerUp,
+           const QPixmap& powerUpImage)
 	: isPassed(false),
+	  shieldCollisionAbsorbed(false),
 	  topPipe(nullptr),
 	  bottomPipe(nullptr),
+	  powerUp(nullptr),
 	  speed(pipeSpeed),
 	  gap(pipeGap),
 	  topHeight(QRandomGenerator::global()->bounded(100, 250)),
@@ -27,6 +34,15 @@ Pipe::Pipe(const QPixmap& pipeImage, qreal pipeSpeed, int pipeGap)
 	addToGroup(bottomPipe);
 	topPipe->setPos(0, 0);
 	bottomPipe->setPos(0, topHeight + gap);
+
+	if (withPowerUp && !powerUpImage.isNull()) {
+		powerUp = new QGraphicsPixmapItem(powerUpImage);
+		addToGroup(powerUp);
+		powerUp->setPos(
+			(50 - powerUp->pixmap().width()) / 2.0,
+			topHeight + gap / 2.0 - powerUp->pixmap().height() / 2.0);
+	}
+
 	setPos(400, 0);
 }
 
@@ -36,6 +52,28 @@ void Pipe::movePipe() {
 
 bool Pipe::isOffScreen() const {
 	return x() < -60;
+}
+
+bool Pipe::hasPowerUp() const {
+	return powerUp != nullptr;
+}
+
+QGraphicsPixmapItem* Pipe::powerUpItem() const {
+	return powerUp;
+}
+
+void Pipe::consumePowerUp() {
+	if (powerUp == nullptr) {
+		return;
+	}
+
+	QGraphicsScene* ownerScene = powerUp->scene();
+	removeFromGroup(powerUp);
+	if (ownerScene != nullptr) {
+		ownerScene->removeItem(powerUp);
+	}
+	delete powerUp;
+	powerUp = nullptr;
 }
 
 QRectF Pipe::boundingRect() const {

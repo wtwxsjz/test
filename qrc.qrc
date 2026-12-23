@@ -9,6 +9,8 @@
         <file>assets/images/bluebird-midflap.png</file>
         <file>assets/images/bluebird-upflap.png</file>
         <file>assets/images/gameover.png</file>
+        <file>assets/images/invincibility-shield.png</file>
+        <file>assets/images/invincibility-star.png</file>
         <file>assets/images/pipe-green.png</file>
     </qresource>
 </RCC>

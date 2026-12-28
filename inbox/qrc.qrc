@@ -1,0 +1,47 @@
+<RCC>
+    <qresource prefix="/">
+        <!-- 8 World Tour Watercolor Landscapes -->
+        <file>assets/images/bg_jp.jpg</file>
+        <file>assets/images/bg_eg.jpg</file>
+        <file>assets/images/bg_fr.jpg</file>
+        <file>assets/images/bg_ch.jpg</file>
+        <file>assets/images/bg_nl.jpg</file>
+        <file>assets/images/bg_gr.jpg</file>
+        <file>assets/images/bg_cn.jpg</file>
+        <file>assets/images/bg_is.jpg</file>
+
+        <!-- 4 Seasonal High-Altitude Cloud-Sea Skies -->
+        <file>assets/images/sky_spring.jpg</file>
+        <file>assets/images/sky_summer.jpg</file>
+        <file>assets/images/sky_autumn.jpg</file>
+        <file>assets/images/sky_winter.jpg</file>
+
+        <!-- 4 Seasonal Trees & 2 Horizontal Natural Clouds -->
+        <file>assets/images/tree_spring.png</file>
+        <file>assets/images/tree_summer.png</file>
+        <file>assets/images/tree_autumn.png</file>
+        <file>assets/images/tree_winter.png</file>
+        <file>assets/images/cloud_lg.png</file>
+        <file>assets/images/cloud_md.png</file>
+
+        <!-- 4 Selectable Bird Skins x 3 Wingbeat Frames -->
+        <file>assets/images/bird_azure_up.png</file>
+        <file>assets/images/bird_azure_mid.png</file>
+        <file>assets/images/bird_azure_down.png</file>
+        <file>assets/images/bird_sakura_up.png</file>
+        <file>assets/images/bird_sakura_mid.png</file>
+        <file>assets/images/bird_sakura_down.png</file>
+        <file>assets/images/bird_amber_up.png</file>
+        <file>assets/images/bird_amber_mid.png</file>
+        <file>assets/images/bird_amber_down.png</file>
+        <file>assets/images/bird_snow_up.png</file>
+        <file>assets/images/bird_snow_mid.png</file>
+        <file>assets/images/bird_snow_down.png</file>
+
+        <!-- Original FlyBird Sound Effects (reused from repo root) -->
+        <file alias="assets/audio/flap.wav">../assets/audio/flap.wav</file>
+        <file alias="assets/audio/score.wav">../assets/audio/score.wav</file>
+        <file alias="assets/audio/hit.wav">../assets/audio/hit.wav</file>
+        <file alias="assets/audio/new_record.wav">../assets/audio/new_record.wav</file>
+    </qresource>
+</RCC>
